@@ -64,6 +64,15 @@ describe("form submissions", () => {
     expect(sent[0]!.text).toContain('formulier "Contactformulier"');
   });
 
+  it("fills {{_form}} with the title, or the id when there is none", async () => {
+    const titled = setup({ title: "Contactformulier", subject: "Nieuw via {{_form}}" });
+    await post(titled.app, formBody({ name: "Piet", email: "piet@example.org" }));
+    expect(titled.sent[0]!.subject).toBe("Nieuw via Contactformulier");
+    const plain = setup({ subject: "Nieuw via {{_form}}" });
+    await post(plain.app, formBody({ name: "Piet", email: "piet@example.org" }));
+    expect(plain.sent[0]!.subject).toBe("Nieuw via contact");
+  });
+
   it("redirects to the configured thank-you page", async () => {
     const { app } = setup({ redirect: "https://example.com/bedankt" });
     const res = await post(app, formBody({ name: "Piet", email: "piet@example.org" }));

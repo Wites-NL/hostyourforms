@@ -11,13 +11,19 @@ export function escapeHtml(value: string): string {
     .replace(/'/g, "&#39;");
 }
 
-/** Replace {{name}} with field values. `{{_form}}` is the form id. */
+/** Replace {{name}} with field values. `{{_form}}` is the form's title, or its id when it has none. */
 export function interpolate(template: string, vars: Record<string, string>): string {
   return template.replace(/\{\{\s*([\w.-]+)\s*\}\}/g, (_, key: string) => vars[key] ?? "");
 }
 
+/** What `{{_form}}` stands for. */
+export function formLabel(form: FormConfig, formId: string): string {
+  return form.title ?? formId;
+}
+
 export function renderSubject(form: FormConfig, formId: string, sub: Submission): string {
-  return sanitizeHeader(interpolate(form.subject, { ...sub.fields, _form: formId }), 200) || `Formulier ${formId}`;
+  const name = formLabel(form, formId);
+  return sanitizeHeader(interpolate(form.subject, { ...sub.fields, _form: name }), 200) || `Formulier ${name}`;
 }
 
 function visibleFields(form: FormConfig, sub: Submission): [string, string][] {
@@ -48,7 +54,7 @@ export function renderNotification(
   meta: { origin?: string; receivedAt: Date; replyTo?: string },
 ): { text: string; html: string } {
   const fields = visibleFields(form, sub);
-  const name = form.title ?? formId;
+  const name = formLabel(form, formId);
   const when = formatReceived(meta.receivedAt);
 
   const text = [

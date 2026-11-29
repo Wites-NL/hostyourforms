@@ -2,7 +2,7 @@ import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { Config, FormConfig } from "./config.js";
 import { isValidEmail, type Mail, type MailProvider, sanitizeHeader } from "./mail.js";
-import { escapeHtml, interpolate, renderNotification, renderSubject } from "./render.js";
+import { escapeHtml, formLabel, interpolate, renderNotification, renderSubject } from "./render.js";
 import { NewsletterError, subscribe, subscriberFrom, type SubscribeResult } from "./newsletter.js";
 import { checkCaptcha, createAltchaChallenge, ReplayGuard } from "./captcha.js";
 import { originAllowed, RateLimiter, requestOrigin } from "./spam.js";
@@ -316,7 +316,7 @@ export function createFormsApp(opts: FormsAppOptions) {
         }
 
         if (form.autoresponse && replyTo) {
-          const vars = { ...sub.fields, _form: formId };
+          const vars = { ...sub.fields, _form: formLabel(form, formId) };
           const ar = form.autoresponse;
           // Awaited on purpose: edge runtimes may stop work once the response is sent.
           await provider

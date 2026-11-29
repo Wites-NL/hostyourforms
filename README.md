@@ -74,7 +74,7 @@ Geheimen zet je in environment variables en verwijs je aan als `${NAAM}`.
       "provider": "postmark",
       "from": "Website <formulier@jouwdomein.nl>",   // moet een geverifieerd domein zijn
       "to": "info@jouwdomein.nl",                // string of lijst; ook cc / bcc
-      "subject": "Nieuw bericht van {{name}}",   // {{veld}} en {{_form}}
+      "subject": "Nieuw bericht van {{name}}",   // {{veld}} en {{_form}} (de title, anders het id)
       "replyToField": "email",
       "allowedOrigins": ["https://jouwdomein.nl"],
       "redirect": "https://jouwdomein.nl/bedankt",

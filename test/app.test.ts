@@ -152,6 +152,32 @@ describe("form submissions", () => {
     expect(sent[1]).toMatchObject({ to: ["piet@example.org"], subject: "Bedankt Piet" });
   });
 
+  it("lays out the autoresponse as HTML, linking only addresses from the template", async () => {
+    const { app, sent } = setup({
+      turnstile: { secret: "s" },
+      autoresponse: {
+        subject: "Bedankt {{name}}",
+        text: "Hoi {{name}},\n\nWe reageren snel.\nZie https://example.com/faq.\n\nGroet",
+      },
+    });
+    await post(app, formBody({ name: "<b>https://evil.test</b>", email: "piet@example.org", "cf-turnstile-response": "t" }));
+    const html = sent[1]!.html!;
+    expect(html).toContain('<a href="https://example.com/faq"');
+    expect(html).toContain("We reageren snel.<br>Zie ");
+    expect(html).toContain("Hoi &lt;b&gt;https://evil.test&lt;/b&gt;,");
+    expect(html).not.toContain('href="https://evil.test');
+    expect(sent[1]!.text).toContain("Hoi <b>https://evil.test</b>,");
+  });
+
+  it("uses the configured autoresponse HTML as is, with escaped values", async () => {
+    const { app, sent } = setup({
+      turnstile: { secret: "s" },
+      autoresponse: { subject: "Bedankt", text: "t", html: "<p>Hoi {{name}}</p>" },
+    });
+    await post(app, formBody({ name: "<i>Piet</i>", email: "piet@example.org", "cf-turnstile-response": "t" }));
+    expect(sent[1]!.html).toBe("<p>Hoi &lt;i&gt;Piet&lt;/i&gt;</p>");
+  });
+
   it("handles attachments according to the rules", async () => {
     const { app, sent } = setup({ attachments: { allowedTypes: ["application/pdf"] } });
     const fd = new FormData();

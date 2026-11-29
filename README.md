@@ -90,7 +90,8 @@ Geheimen zet je in environment variables en verwijs je aan als `${NAAM}`.
       },
       "autoresponse": {                          // vereist een captcha
         "subject": "Bedankt, {{name}}",
-        "text": "We hebben je bericht ontvangen."
+        "text": "We hebben je bericht ontvangen."   // ook als opgemaakte HTML verstuurd;
+                                                   // eigen opmaak? Zet dan "html"
       }
     }
   }

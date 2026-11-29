@@ -47,6 +47,85 @@ function formatSize(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(1).replace(".", ",")} MB`;
 }
 
+/** Shared frame of the mails: a white card on a grey background. Tables and inline styles, for mail clients. */
+function mailLayout(title: string, card: string, footer?: string): string {
+  return `<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>${escapeHtml(title)}</title>
+</head>
+<body style="margin:0;padding:0;background:${color.bg};-webkit-text-size-adjust:100%">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${color.bg}">
+  <tr><td align="center" style="padding:32px 16px">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px">
+      <tr><td style="background:${color.panel};border:1px solid ${color.line};border-radius:16px;padding:28px">${card}
+      </td></tr>${footer ? `
+      <tr><td style="padding:16px 4px 0;font:12px/1.5 ${font};color:${color.soft}">${escapeHtml(footer)}</td></tr>` : ""}
+    </table>
+  </td></tr>
+</table>
+</body>
+</html>`;
+}
+
+const urlPattern = /https?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)]/g;
+
+/**
+ * Text template to HTML: blank lines become paragraphs, web addresses in the template become links.
+ * Values filled in from the form are escaped and never turned into links.
+ */
+function templateToHtml(template: string, vars: Record<string, string>): string {
+  const literal = (part: string) => {
+    let out = "";
+    let last = 0;
+    for (const m of part.matchAll(urlPattern)) {
+      out += escapeHtml(part.slice(last, m.index)) + `<a href="${escapeHtml(m[0])}" style="color:${color.button}">${escapeHtml(m[0])}</a>`;
+      last = m.index + m[0].length;
+    }
+    return out + escapeHtml(part.slice(last));
+  };
+  const line = (l: string) => {
+    let out = "";
+    let last = 0;
+    for (const m of l.matchAll(/\{\{\s*([\w.-]+)\s*\}\}/g)) {
+      out += literal(l.slice(last, m.index)) + escapeHtml(vars[m[1]!] ?? "").replace(/\r?\n/g, "<br>");
+      last = m.index + m[0].length;
+    }
+    return out + literal(l.slice(last));
+  };
+  return template
+    .replace(/\r\n/g, "\n")
+    .split(/\n\s*\n/)
+    .map((para) => para.trim())
+    .filter(Boolean)
+    .map((para) => `<p style="margin:0 0 16px;font:15px/1.6 ${font};color:${color.ink}">${para.split("\n").map(line).join("<br>")}</p>`)
+    .join("\n        ");
+}
+
+/**
+ * The confirmation mail to the visitor. Without its own `html`, the text is laid out
+ * in the same style as the notification. Field values are escaped in the HTML.
+ */
+export function renderAutoresponse(
+  ar: NonNullable<FormConfig["autoresponse"]>,
+  vars: Record<string, string>,
+): { subject: string; text: string; html: string } {
+  const subject = sanitizeHeader(interpolate(ar.subject, vars), 200);
+  const text = interpolate(ar.text, vars);
+  if (ar.html) {
+    const escaped = Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, escapeHtml(v)]));
+    return { subject, text, html: interpolate(ar.html, escaped) };
+  }
+  const card = `
+        <h1 style="margin:0 0 20px;font:600 21px/1.3 ${font};color:${color.ink};letter-spacing:-.01em">${escapeHtml(subject)}</h1>
+        ${templateToHtml(ar.text, vars)}`;
+  return { subject, text, html: mailLayout(subject, card) };
+}
+
 export function renderNotification(
   form: FormConfig,
   formId: string,
@@ -99,32 +178,12 @@ export function renderNotification(
 
   const metaLine = [`Ontvangen op ${escapeHtml(when)}`, ...(meta.origin ? [`via ${escapeHtml(meta.origin)}`] : [])].join(" ");
 
-  const html = `<!doctype html>
-<html lang="nl">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light">
-<meta name="supported-color-schemes" content="light">
-<title>${escapeHtml(subject)}</title>
-</head>
-<body style="margin:0;padding:0;background:${color.bg};-webkit-text-size-adjust:100%">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${color.bg}">
-  <tr><td align="center" style="padding:32px 16px">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px">
-      <tr><td style="background:${color.panel};border:1px solid ${color.line};border-radius:16px;padding:28px">
+  const html = mailLayout(subject, `
         <div style="margin:0 0 4px;font:600 12px/1.4 ${font};color:${color.muted};text-transform:uppercase;letter-spacing:.04em">Nieuw bericht</div>
         <h1 style="margin:0 0 6px;font:600 21px/1.3 ${font};color:${color.ink};letter-spacing:-.01em">${escapeHtml(name)}</h1>
         <p style="margin:0 0 24px;font:13px/1.5 ${font};color:${color.muted}">${metaLine}</p>
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${fieldRows}${filesBlock}</table>
-        ${reply}
-      </td></tr>
-      <tr><td style="padding:16px 4px 0;font:12px/1.5 ${font};color:${color.soft}">Verstuurd via HostYourForms.</td></tr>
-    </table>
-  </td></tr>
-</table>
-</body>
-</html>`;
+        ${reply}`, "Verstuurd via HostYourForms.");
 
   return { text, html };
 }

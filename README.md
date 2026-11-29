@@ -70,6 +70,7 @@ Geheimen zet je in environment variables en verwijs je aan als `${NAAM}`.
   },
   "forms": {
     "contact": {                                 // endpoint: POST /f/contact
+      "title": "Contactformulier",               // naam bovenin de mail; standaard het id
       "provider": "postmark",
       "from": "Website <formulier@jouwdomein.nl>",   // moet een geverifieerd domein zijn
       "to": "info@jouwdomein.nl",                // string of lijst; ook cc / bcc

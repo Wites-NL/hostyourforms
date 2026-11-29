@@ -274,7 +274,7 @@ export function createFormsApp(opts: FormsAppOptions) {
         }
 
         if (form.to?.length) {
-          const body = renderNotification(form, formId, sub, { origin, receivedAt: new Date(opts.now?.() ?? Date.now()) });
+          const body = renderNotification(form, formId, sub, { origin, replyTo, receivedAt: new Date(opts.now?.() ?? Date.now()) });
           const mail: Mail = {
             from: form.from,
             to: form.to,

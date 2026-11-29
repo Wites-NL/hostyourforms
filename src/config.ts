@@ -95,6 +95,8 @@ const captchaSchema = z.discriminatedUnion("provider", [
 ]);
 
 const formObject = z.object({
+  /** Readable name shown in the notification mail. Defaults to the form id. */
+  title: z.string().max(200).optional(),
   provider: z.string().min(1),
   from: z.string().min(1),
   /** Who gets the notification mail. Optional for newsletter forms. */

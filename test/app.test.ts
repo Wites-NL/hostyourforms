@@ -53,6 +53,17 @@ describe("form submissions", () => {
     expect(sent[0]!.text).toContain("Hoi");
   });
 
+  it("renders the HTML notification with the title, escaped fields and a reply button", async () => {
+    const { app, sent } = setup({ title: "Contactformulier" });
+    await post(app, formBody({ name: "Piet", email: "piet@example.org", message: "<b>hoi</b>" }));
+    const html = sent[0]!.html!;
+    expect(html).toContain("Contactformulier</h1>");
+    expect(html).toContain("&lt;b&gt;hoi&lt;/b&gt;");
+    expect(html).not.toContain("<b>hoi</b>");
+    expect(html).toContain('href="mailto:piet@example.org?subject=Re%3A%20Bericht%20van%20Piet"');
+    expect(sent[0]!.text).toContain('formulier "Contactformulier"');
+  });
+
   it("redirects to the configured thank-you page", async () => {
     const { app } = setup({ redirect: "https://example.com/bedankt" });
     const res = await post(app, formBody({ name: "Piet", email: "piet@example.org" }));

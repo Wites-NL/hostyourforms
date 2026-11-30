@@ -78,6 +78,40 @@ describe("siteverify providers", () => {
   });
 });
 
+describe("cap", () => {
+  const cfg: CaptchaConfig = { provider: "cap", endpoint: "https://cap.example.com/abc123/", secret: "sec" };
+
+  it("posts secret and token as JSON to <endpoint>siteverify", async () => {
+    const f = fakeFetch({ success: true });
+    expect(await checkCaptcha(cfg, { "cap-token": "id:tok" }, { fetch: f.fn })).toEqual({ ok: true });
+    expect(f.calls[0]!.url).toBe("https://cap.example.com/abc123/siteverify");
+    expect(JSON.parse(String(f.calls[0]!.init.body))).toEqual({ secret: "sec", response: "id:tok" });
+  });
+
+  it("works without a trailing slash on the endpoint", async () => {
+    const f = fakeFetch({ success: true });
+    await verifyCaptcha({ ...cfg, endpoint: "https://cap.example.com/abc123" }, { "cap-token": "t" }, { fetch: f.fn });
+    expect(f.calls[0]!.url).toBe("https://cap.example.com/abc123/siteverify");
+  });
+
+  it("rejects with the error from capd", async () => {
+    const f = fakeFetch({ success: false, error: "Invalid token" }, 400);
+    expect(await checkCaptcha(cfg, { "cap-token": "t" }, { fetch: f.fn })).toEqual({ ok: false, reason: "Invalid token" });
+    expect((await checkCaptcha(cfg, {}, { fetch: f.fn })).reason).toMatch(/cap-token/);
+  });
+
+  it("fails closed on a non-JSON answer", async () => {
+    const html = (async () => new Response("<html>bad gateway</html>", { status: 502 })) as unknown as typeof fetch;
+    expect(await checkCaptcha(cfg, { "cap-token": "t" }, { fetch: html })).toMatchObject({ ok: false, reason: expect.stringMatching(/502/) });
+  });
+
+  it("is accepted by the config schema with a valid endpoint URL", () => {
+    const form = formSchema.parse({ provider: "p", from: "f@example.com", to: "i@example.com", captcha: cfg });
+    expect(form.captcha).toEqual(cfg);
+    expect(() => formSchema.parse({ provider: "p", from: "f@example.com", to: "i@example.com", captcha: { provider: "cap", endpoint: "nope", secret: "s" } })).toThrow();
+  });
+});
+
 describe("friendly captcha", () => {
   const cfg: CaptchaConfig = { provider: "friendlycaptcha", apiKey: "A1key", siteKey: "site" };
   const fields = { "frc-captcha-response": "tok" };

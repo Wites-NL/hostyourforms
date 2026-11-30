@@ -1,6 +1,6 @@
 /**
- * Captcha verification for Turnstile, hCaptcha, reCAPTCHA, Friendly Captcha
- * and ALTCHA. Only WebCrypto and fetch, so it runs on Node and on the edge.
+ * Captcha verification for Turnstile, hCaptcha, reCAPTCHA, Friendly Captcha,
+ * ALTCHA and Cap. Only WebCrypto and fetch, so it runs on Node and on the edge.
  */
 
 export type CaptchaConfig =
@@ -8,7 +8,9 @@ export type CaptchaConfig =
   | { provider: "hcaptcha"; secret: string; siteKey?: string }
   | { provider: "recaptcha"; secret: string; siteKey?: string; minScore?: number; action?: string }
   | { provider: "friendlycaptcha"; apiKey: string; siteKey?: string; endpoint?: string }
-  | { provider: "altcha"; hmacKey: string; maxNumber?: number; expiresSeconds?: number };
+  | { provider: "altcha"; hmacKey: string; maxNumber?: number; expiresSeconds?: number }
+  /** Cap (trycap.dev), self-hosted. `endpoint` is the widget's API endpoint: https://<instance>/<site-key>/ */
+  | { provider: "cap"; endpoint: string; secret: string };
 
 /** Form field each widget adds to the submitted form. */
 export const captchaFields: Record<CaptchaConfig["provider"], string> = {
@@ -17,6 +19,7 @@ export const captchaFields: Record<CaptchaConfig["provider"], string> = {
   recaptcha: "g-recaptcha-response",
   friendlycaptcha: "frc-captcha-response",
   altcha: "altcha",
+  cap: "cap-token",
 };
 
 export const allCaptchaFields = new Set(Object.values(captchaFields));
@@ -63,6 +66,8 @@ export async function checkCaptcha(cfg: CaptchaConfig, fields: Record<string, st
         return await verifyFriendly(doFetch, cfg, token, ctx);
       case "altcha":
         return (await verifyAltcha(cfg, token, ctx.now ?? Date.now, ctx.replay)) ? { ok: true } : { ok: false, reason: "ongeldig, verlopen of al gebruikt antwoord" };
+      case "cap":
+        return await verifyCap(doFetch, cfg, token);
     }
   } catch (err) {
     return { ok: false, reason: `controle mislukt: ${String(err)}`.slice(0, 300) };
@@ -109,6 +114,30 @@ async function verifyFriendly(doFetch: typeof fetch, cfg: Extract<CaptchaConfig,
   const data = (await res.json()) as SiteverifyResponse;
   if (res.ok && data.success === true) return { ok: true };
   return { ok: false, reason: data.error ? JSON.stringify(data.error).slice(0, 300) : `HTTP ${res.status}` };
+}
+
+/** The siteverify URL that belongs to a Cap widget endpoint (https://<instance>/<site-key>/). */
+export function capSiteverifyUrl(endpoint: string): string {
+  return new URL("siteverify", endpoint.endsWith("/") ? endpoint : `${endpoint}/`).toString();
+}
+
+/** Cap (capd) answers with JSON like reCAPTCHA; a rejected token comes back as 4xx with { success: false, error }. */
+async function verifyCap(doFetch: typeof fetch, cfg: Extract<CaptchaConfig, { provider: "cap" }>, token: string): Promise<CaptchaResult> {
+  const res = await doFetch(capSiteverifyUrl(cfg.endpoint), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ secret: cfg.secret, response: token }),
+  });
+  let data: SiteverifyResponse;
+  try {
+    data = (await res.json()) as SiteverifyResponse;
+  } catch {
+    return { ok: false, reason: `HTTP ${res.status} zonder JSON van ${new URL(cfg.endpoint).host}` };
+  }
+  if (res.ok && data.success === true) return { ok: true };
+  if (typeof data.error === "string") return { ok: false, reason: data.error.slice(0, 300) };
+  const v = verdict({ ...data, success: false });
+  return res.ok ? v : { ok: false, reason: `${v.reason} (HTTP ${res.status})`.slice(0, 300) };
 }
 
 // ---------- ALTCHA (self-hosted proof of work, challenge format v1) ----------
@@ -195,7 +224,7 @@ export class ReplayGuard {
 }
 
 /** HTML for the widget, for documentation and the dashboard. */
-export function captchaSnippet(cfg: { provider: CaptchaConfig["provider"]; siteKey?: string }, challengeUrl?: string): { head: string; widget: string } {
+export function captchaSnippet(cfg: { provider: CaptchaConfig["provider"]; siteKey?: string; endpoint?: string }, challengeUrl?: string): { head: string; widget: string } {
   const key = cfg.siteKey || "JOUW_SITEKEY";
   switch (cfg.provider) {
     case "turnstile":
@@ -213,6 +242,11 @@ export function captchaSnippet(cfg: { provider: CaptchaConfig["provider"]; siteK
       return {
         head: `<script type="module" src="https://cdn.jsdelivr.net/npm/altcha@3.7.0/dist/main/altcha.min.js" async defer></script>`,
         widget: `<altcha-widget challenge="${challengeUrl ?? "https://forms.jouwdomein.nl/f/contact/altcha"}"></altcha-widget>`,
+      };
+    case "cap":
+      return {
+        head: `<script src="https://cdn.jsdelivr.net/npm/cap-widget@0.1.63" async defer></script>`,
+        widget: `<cap-widget required data-cap-api-endpoint="${cfg.endpoint || "https://cap.jouwdomein.nl/JOUW_SITEKEY/"}"></cap-widget>`,
       };
   }
 }

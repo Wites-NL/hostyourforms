@@ -92,6 +92,13 @@ const captchaSchema = z.discriminatedUnion("provider", [
     maxNumber: z.number().int().min(1000).max(10_000_000).optional(),
     expiresSeconds: z.number().int().min(30).max(3600).optional(),
   }),
+  z.object({
+    provider: z.literal("cap"),
+    /** The widget's data-cap-api-endpoint, e.g. https://cap.example.com/<site-key>/ */
+    endpoint: z.url(),
+    /** The site key's secret (not capd's ADMIN_KEY). */
+    secret: z.string().min(1),
+  }),
 ]);
 
 const formObject = z.object({
@@ -177,7 +184,7 @@ export const configSchema = z
         ctx.addIssue({
           code: "custom",
           path: ["forms", id, "autoresponse"],
-          message: "autoresponse requires a captcha (turnstile, hcaptcha, recaptcha, friendlycaptcha or altcha)",
+          message: "autoresponse requires a captcha (turnstile, hcaptcha, recaptcha, friendlycaptcha, altcha or cap)",
         });
       }
     }

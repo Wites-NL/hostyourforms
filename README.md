@@ -22,7 +22,7 @@ en reputatie.
 - Reply-To wordt het adres van de bezoeker, zodat je direct kunt antwoorden
 - Optionele automatische bevestiging naar de bezoeker
 - Inschrijfformulieren voor je nieuwsbrief: Emailit, Laposta, Plunk, Brevo, Mailchimp, ActiveCampaign of MailerLite
-- Spambescherming: honeypot, captcha (Turnstile, hCaptcha, reCAPTCHA, Friendly Captcha of ALTCHA), rate limiting per IP, allowlist van origins
+- Spambescherming: honeypot, captcha (Turnstile, hCaptcha, reCAPTCHA, Friendly Captcha, ALTCHA of Cap), rate limiting per IP, allowlist van origins
 - Geen open relay: ontvangers staan vast in de config en komen nooit uit het formulier
 - Header-injectie wordt afgevangen (geen newlines in onderwerp/Reply-To)
 
@@ -112,6 +112,7 @@ HostYourForms controleert het antwoord voordat er iets wordt verstuurd.
 | `recaptcha` | `secret`, `minScore` (v3, standaard 0.5), `action` | `g-recaptcha-response` | Google (VS) |
 | `friendlycaptcha` | `apiKey`, `siteKey` | `frc-captcha-response` | Duitsland (EU) |
 | `altcha` | `hmacKey` (lang en willekeurig) | `altcha` | zelf gehost, geen derde partij |
+| `cap` | `endpoint`, `secret` | `cap-token` | zelf gehost ([Cap](https://trycap.dev)), geen derde partij |
 
 **ALTCHA** draait volledig op je eigen server: de widget haalt een rekenpuzzel op
 bij `GET /f/<formulier>/altcha`, lost die in de browser op, en de server rekent
@@ -132,6 +133,25 @@ Elk antwoord werkt één keer en verloopt na 10 minuten.
 ```
 
 Maak een sleutel met `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
+
+**Cap** is een proof-of-work-captcha die je zelf host met
+[capd](https://trycap.dev/guide/capd/). Maak in het capd-dashboard een sitekey
+aan; `endpoint` is dezelfde URL als `data-cap-api-endpoint` van de widget,
+`secret` is het geheim van die sitekey (niet de `ADMIN_KEY`). HostYourForms
+controleert het token bij `<endpoint>siteverify`. Elk token werkt één keer.
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/cap-widget@0.1.63" async defer></script>
+<form action="https://forms.jouwdomein.nl/f/contact" method="POST">
+  …
+  <cap-widget required data-cap-api-endpoint="https://cap.jouwdomein.nl/JOUW_SITEKEY/"></cap-widget>
+  <button>Versturen</button>
+</form>
+```
+
+```json
+"captcha": { "provider": "cap", "endpoint": "https://cap.jouwdomein.nl/JOUW_SITEKEY/", "secret": "${CAP_SECRET}" }
+```
 
 Kan een provider niet worden bereikt, dan wordt de inzending geweigerd. Alleen
 bij Friendly Captcha wordt hij dan doorgelaten, zoals hun documentatie aanraadt,
